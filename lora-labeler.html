@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lora Labeler</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #1a1a1a;
+      color: #e0e0e0;
+      font-family: system-ui, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    #header {
+      background: #252525;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid #333;
+      flex-shrink: 0;
+    }
+    #header h1 { font-size: 16px; font-weight: 700; color: #c8a8e9; }
+    #folder-name { font-size: 13px; color: #666; }
+    #header-spacer { flex: 1; }
+    #caption-progress { font-size: 13px; color: #666; }
+
+    /* ── Buttons ── */
+    button {
+      background: #3a3a3a;
+      color: #e0e0e0;
+      border: 1px solid #555;
+      border-radius: 4px;
+      padding: 5px 12px;
+      cursor: pointer;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    button:hover:not(:disabled) { background: #4a4a4a; }
+    button:disabled { opacity: 0.35; cursor: default; }
+    .btn-primary { background: #5a3e85; border-color: #7a5ea5; color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #6a4e95; }
+    .btn-danger { background: #6b2d2d; border-color: #8b4d4d; }
+    .btn-danger:hover:not(:disabled) { background: #7b3d3d; }
+
+    /* ── Main layout ── */
+    #main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── Image panel ── */
+    #image-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 14px 8px;
+      min-width: 0;
+    }
+    #image-container {
+      flex: 1;
+      overflow: auto;
+      width: 100%;
+      min-height: 0;
+    }
+    #image-scroller {
+      min-width: 100%;
+      min-height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #current-image {
+      display: block;
+      border-radius: 4px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    }
+    #image-nav {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 0 4px;
+      flex-shrink: 0;
+    }
+    #image-counter { font-size: 14px; color: #999; min-width: 80px; text-align: center; }
+    #filename-display { font-size: 11px; color: #555; text-align: center; padding-bottom: 2px; }
+    #image-resolution { font-size: 11px; color: #444; text-align: center; padding-bottom: 4px; }
+
+    /* ── Zoom controls ── */
+    #zoom-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: 10px;
+    }
+    #zoom-controls button {
+      padding: 3px 8px;
+      font-size: 15px;
+      line-height: 1;
+      min-width: 28px;
+    }
+    #zoom-display {
+      font-size: 12px;
+      color: #777;
+      min-width: 42px;
+      text-align: center;
+    }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      width: 310px;
+      background: #1e1e1e;
+      border-left: 1px solid #333;
+      display: flex;
+      flex-direction: column;
+      padding: 14px;
+      gap: 10px;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .field-label {
+      font-size: 11px;
+      color: #777;
+      margin-bottom: 4px;
+      display: block;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    textarea {
+      width: 100%;
+      background: #2a2a2a;
+      color: #e0e0e0;
+      border: 1px solid #3a3a3a;
+      border-radius: 4px;
+      padding: 8px;
+      font-size: 13px;
+      font-family: inherit;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.15s;
+      line-height: 1.45;
+    }
+    textarea:focus { border-color: #7a5ea5; }
+    #caption-area { min-height: 100px; }
+    #prefix-area, #suffix-area { min-height: 48px; }
+
+    #preview-box {
+      font-size: 11px;
+      color: #555;
+      background: #191919;
+      border-radius: 3px;
+      padding: 6px 8px;
+      word-break: break-word;
+      line-height: 1.5;
+      border: 1px solid #2a2a2a;
+      min-height: 28px;
+    }
+    #preview-box.has-content { color: #888; }
+
+    .save-row { display: flex; gap: 8px; align-items: center; }
+    #btn-save { flex: 1; }
+    #save-status {
+      font-size: 12px;
+      color: #4a9a4a;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    #save-status.visible { opacity: 1; }
+
+    /* ── Thumb strip ── */
+    #thumb-strip {
+      display: flex;
+      gap: 6px;
+      padding: 10px 14px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      background: #181818;
+      border-top: 1px solid #2a2a2a;
+      flex-shrink: 0;
+      height: 122px;
+      align-items: center;
+    }
+    #thumb-strip:empty { display: none; }
+    .thumb {
+      width: 96px;
+      height: 96px;
+      object-fit: cover;
+      border-radius: 3px;
+      cursor: pointer;
+      border: 2px solid #333;
+      opacity: 0.55;
+      flex-shrink: 0;
+      transition: opacity 0.1s, border-color 0.1s;
+      background: #2a2a2a;
+    }
+    .thumb:hover { opacity: 0.8; }
+    .thumb.captioned { border-color: #3a7a3a; opacity: 0.75; }
+    .thumb.active { border-color: #c8a8e9 !important; opacity: 1 !important; }
+
+    /* ── Status bar ── */
+    #status-bar {
+      background: #161616;
+      border-top: 1px solid #2a2a2a;
+      padding: 4px 14px;
+      flex-shrink: 0;
+    }
+    #progress-bar-track {
+      height: 2px;
+      background: #2a2a2a;
+      border-radius: 2px;
+      margin-bottom: 3px;
+    }
+    #progress-bar { height: 100%; background: #7a5ea5; width: 0%; transition: width 0.3s; border-radius: 2px; }
+    #status-text { font-size: 11px; color: #555; }
+
+    /* ── Welcome screen ── */
+    #welcome {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex: 1;
+      width: 100%;
+    }
+    #welcome h2 { font-size: 22px; color: #888; }
+    #welcome p { font-size: 13px; color: #555; }
+    #browser-warning {
+      font-size: 12px;
+      color: #a05050;
+      background: #2a1a1a;
+      border: 1px solid #5a2a2a;
+      border-radius: 4px;
+      padding: 8px 12px;
+      max-width: 380px;
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    /* ── Rename modal ── */
+    #rename-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    #rename-overlay.open { display: flex; }
+    #rename-dialog {
+      background: #252525;
+      border: 1px solid #444;
+      border-radius: 8px;
+      padding: 22px 24px;
+      max-width: 460px;
+      width: 92%;
+    }
+    #rename-dialog h2 { font-size: 15px; margin-bottom: 10px; }
+    #rename-dialog p { font-size: 12px; color: #777; margin-bottom: 14px; line-height: 1.6; }
+    #rename-prefix-input {
+      background: #2a2a2a;
+      color: #e0e0e0;
+      border: 1px solid #555;
+      border-radius: 4px;
+      padding: 6px 10px;
+      font-size: 13px;
+      width: 100%;
+      margin-bottom: 14px;
+      outline: none;
+    }
+    #rename-prefix-input:focus { border-color: #7a5ea5; }
+    #rename-btns { display: flex; gap: 8px; justify-content: flex-end; }
+    #rename-progress { font-size: 12px; color: #777; margin-top: 10px; min-height: 18px; }
+
+    .hidden { display: none !important; }
+    kbd { font-size: 10px; opacity: 0.6; font-family: inherit; }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<div id="header">
+  <h1>Lora Labeler</h1>
+  <button class="btn-primary" id="btn-open">Open Folder</button>
+  <button id="btn-rename" class="hidden">Rename All&hellip;</button>
+  <span id="folder-name"></span>
+  <span id="header-spacer"></span>
+  <span id="caption-progress"></span>
+</div>
+
+<!-- Main area -->
+<div id="main">
+
+  <!-- Image panel -->
+  <div id="image-panel">
+    <!-- Welcome -->
+    <div id="welcome">
+      <h2>Lora Labeler</h2>
+      <p>Open a folder of images to begin renaming and captioning.</p>
+      <button class="btn-primary" onclick="openFolder()">Open Folder</button>
+      <div id="browser-warning" class="hidden">
+        Your browser does not support the File System Access API.<br>
+        Please use <strong>Chrome</strong> or <strong>Edge</strong>.
+      </div>
+    </div>
+    <!-- Labeler -->
+    <div id="labeler-ui" class="hidden" style="display:flex;flex-direction:column;align-items:center;width:100%;height:100%;">
+      <div id="image-container">
+        <div id="image-scroller">
+          <img id="current-image" alt="" />
+        </div>
+      </div>
+      <div id="image-nav">
+        <button id="btn-prev">&#8592; Prev</button>
+        <span id="image-counter">0 / 0</span>
+        <button id="btn-next">Next &#8594;</button>
+        <div id="zoom-controls">
+          <button id="btn-zoom-out" title="Zoom out (scroll wheel)">&#8722;</button>
+          <span id="zoom-display">100%</span>
+          <button id="btn-zoom-in" title="Zoom in (scroll wheel)">&#43;</button>
+          <button id="btn-zoom-reset" title="Reset zoom">&#8635;</button>
+        </div>
+      </div>
+      <div id="filename-display"></div>
+      <div id="image-resolution"></div>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div id="sidebar" class="hidden">
+    <div>
+      <span class="field-label">Prefix &mdash; applied to every caption</span>
+      <textarea id="prefix-area" rows="2" placeholder="1girl, masterpiece, best quality"></textarea>
+    </div>
+    <div>
+      <span class="field-label">Caption</span>
+      <textarea id="caption-area" rows="5" placeholder="Describe this image&hellip;"></textarea>
+    </div>
+    <div>
+      <span class="field-label">Suffix &mdash; applied to every caption</span>
+      <textarea id="suffix-area" rows="2" placeholder="absurdres, highres"></textarea>
+    </div>
+    <div>
+      <span class="field-label">Preview</span>
+      <div id="preview-box">&mdash;</div>
+    </div>
+    <div class="save-row">
+      <button class="btn-primary" id="btn-save">Save &amp; Next <kbd>Ctrl+Enter</kbd></button>
+      <button id="btn-save-only">Save</button>
+      <span id="save-status">&#10003; Saved</span>
+    </div>
+  </div>
+</div>
+
+<!-- Thumbnail strip -->
+<div id="thumb-strip"></div>
+
+<!-- Status bar -->
+<div id="status-bar">
+  <div id="progress-bar-track"><div id="progress-bar"></div></div>
+  <span id="status-text">Ready. Open a folder to begin.</span>
+</div>
+
+<!-- Rename dialog -->
+<div id="rename-overlay">
+  <div id="rename-dialog">
+    <h2>Rename All Images</h2>
+    <p>
+      Images are sorted alphabetically by current name, then renamed to
+      <strong>image1.jpg</strong>, <strong>image2.jpg</strong>, etc.
+      Matching <strong>.txt</strong> caption files are renamed too.
+      This cannot be undone.
+    </p>
+    <label class="field-label" for="rename-prefix-input">File name prefix</label>
+    <input id="rename-prefix-input" type="text" value="image" spellcheck="false" />
+    <div id="rename-btns">
+      <button id="btn-rename-cancel">Cancel</button>
+      <button class="btn-danger" id="btn-rename-confirm">Rename All</button>
+    </div>
+    <div id="rename-progress"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ── Constants ────────────────────────────────────────────────────────────────
+const IMAGE_EXTS = new Set(['jpg','jpeg','png','gif','webp','bmp','avif','tiff','tif']);
+
+// ── State ────────────────────────────────────────────────────────────────────
+let dirHandle   = null;   // FileSystemDirectoryHandle
+let images      = [];     // Array of { name, handle, captionHandle|null, hasTxt, blobUrl|null }
+let thumbUrls   = [];     // Blob URLs for thumbnails (to revoke on folder change)
+let currentIdx  = 0;
+let saveStatusTimer = null;
+let zoomLevel   = 0;  // 0 = fit, positive = scale relative to natural image size
+
+// ── Utility ──────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+function fileExt(name) {
+  const dot = name.lastIndexOf('.');
+  return dot === -1 ? '' : name.slice(dot + 1).toLowerCase();
+}
+
+function fileBase(name) {
+  const dot = name.lastIndexOf('.');
+  return dot === -1 ? name : name.slice(0, dot);
+}
+
+function setStatus(msg) {
+  $('status-text').textContent = msg;
+}
+
+function trimPart(s) {
+  return s.trim().replace(/^[,\s]+|[,\s]+$/g, '').trim();
+}
+
+function buildCaption() {
+  const prefix  = trimPart($('prefix-area').value);
+  const caption = trimPart($('caption-area').value);
+  const suffix  = trimPart($('suffix-area').value);
+  return [prefix, caption, suffix].filter(Boolean).join(', ');
+}
+
+function updatePreview() {
+  const full = buildCaption();
+  const box = $('preview-box');
+  if (full) {
+    box.textContent = full;
+    box.classList.add('has-content');
+  } else {
+    box.innerHTML = '&mdash;';
+    box.classList.remove('has-content');
+  }
+}
+
+function updateProgressBar() {
+  const total = images.length;
+  const done  = images.filter(i => i.hasTxt).length;
+  $('caption-progress').textContent = total ? `${done} / ${total} captioned` : '';
+  $('progress-bar').style.width = total ? `${(done / total) * 100}%` : '0%';
+}
+
+function updateNavButtons() {
+  $('btn-prev').disabled = currentIdx <= 0;
+  $('btn-next').disabled = currentIdx >= images.length - 1;
+}
+
+function getFitScale() {
+  const imgEl = $('current-image');
+  const c     = $('image-container');
+  if (!imgEl.naturalWidth || !imgEl.naturalHeight) return 1;
+  return Math.min(c.clientWidth / imgEl.naturalWidth, c.clientHeight / imgEl.naturalHeight);
+}
+
+function applyZoom() {
+  const imgEl = $('current-image');
+  const c     = $('image-container');
+  if (!imgEl.naturalWidth) return;
+
+  if (zoomLevel === 0) {
+    imgEl.style.maxWidth  = '100%';
+    imgEl.style.maxHeight = '100%';
+    imgEl.style.width     = '';
+    imgEl.style.height    = '';
+    c.style.cursor = 'default';
+    $('zoom-display').textContent = Math.round(getFitScale() * 100) + '% fit';
+  } else {
+    imgEl.style.maxWidth  = 'none';
+    imgEl.style.maxHeight = 'none';
+    imgEl.style.width     = Math.round(imgEl.naturalWidth  * zoomLevel) + 'px';
+    imgEl.style.height    = Math.round(imgEl.naturalHeight * zoomLevel) + 'px';
+    c.style.cursor = 'grab';
+    $('zoom-display').textContent = Math.round(zoomLevel * 100) + '%';
+  }
+}
+
+function changeZoom(delta) {
+  if (zoomLevel === 0) zoomLevel = getFitScale();
+  zoomLevel = Math.max(0.05, Math.min(8, zoomLevel + delta));
+  applyZoom();
+}
+
+function resetZoom() {
+  zoomLevel = 0;
+  applyZoom();
+}
+
+function flashSaved() {
+  const el = $('save-status');
+  el.classList.add('visible');
+  clearTimeout(saveStatusTimer);
+  saveStatusTimer = setTimeout(() => el.classList.remove('visible'), 1800);
+}
+
+// ── LocalStorage prefs (keyed by folder name) ─────────────────────────────────
+function prefsKey() {
+  return dirHandle ? `lora-labeler::${dirHandle.name}` : null;
+}
+
+function loadPrefs() {
+  const key = prefsKey();
+  if (!key) return;
+  $('prefix-area').value = localStorage.getItem(`${key}::prefix`) ?? '';
+  $('suffix-area').value = localStorage.getItem(`${key}::suffix`) ?? '';
+}
+
+function savePrefs() {
+  const key = prefsKey();
+  if (!key) return;
+  localStorage.setItem(`${key}::prefix`, $('prefix-area').value);
+  localStorage.setItem(`${key}::suffix`, $('suffix-area').value);
+}
+
+// ── File helpers ─────────────────────────────────────────────────────────────
+async function writeFile(dirH, name, data /* ArrayBuffer or string */) {
+  const fh = await dirH.getFileHandle(name, { create: true });
+  const w  = await fh.createWritable();
+  try   { await w.write(data); }
+  finally { await w.close(); }
+  return fh;
+}
+
+async function copyEntry(dirH, srcHandle, destName) {
+  const file  = await srcHandle.getFile();
+  const bytes = await file.arrayBuffer();
+  return writeFile(dirH, destName, bytes);
+}
+
+// ── Folder loading ────────────────────────────────────────────────────────────
+async function openFolder() {
+  if (!window.showDirectoryPicker) {
+    $('browser-warning').classList.remove('hidden');
+    return;
+  }
+  try {
+    dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+  } catch (e) {
+    if (e.name !== 'AbortError') setStatus('Error: ' + e.message);
+    return;
+  }
+  await loadFolder();
+}
+
+async function loadFolder() {
+  setStatus('Scanning folder…');
+
+  // Revoke old thumb URLs
+  thumbUrls.forEach(u => URL.revokeObjectURL(u));
+  thumbUrls = [];
+
+  // Revoke current image URL
+  if (images[currentIdx]?.blobUrl) {
+    URL.revokeObjectURL(images[currentIdx].blobUrl);
+  }
+  images = [];
+
+  // Collect image files
+  const entries = [];
+  for await (const [name, handle] of dirHandle.entries()) {
+    if (handle.kind === 'file' && IMAGE_EXTS.has(fileExt(name))) {
+      entries.push({ name, handle });
+    }
+  }
+
+  // Natural-numeric sort by name
+  entries.sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+  );
+
+  // Build image records (check for existing .txt)
+  for (const { name, handle } of entries) {
+    const txtName = fileBase(name) + '.txt';
+    let captionHandle = null;
+    let hasTxt = false;
+    try {
+      captionHandle = await dirHandle.getFileHandle(txtName);
+      hasTxt = true;
+    } catch { /* no txt yet */ }
+    images.push({ name, handle, captionHandle, hasTxt, blobUrl: null });
+  }
+
+  if (images.length === 0) {
+    setStatus('No images found in this folder.');
+    return;
+  }
+
+  // Show UI
+  $('welcome').classList.add('hidden');
+  $('labeler-ui').classList.remove('hidden');
+  $('sidebar').classList.remove('hidden');
+  $('btn-rename').classList.remove('hidden');
+  $('folder-name').textContent = dirHandle.name;
+
+  loadPrefs();
+
+  currentIdx = 0;
+  buildThumbs();          // async, non-blocking
+  await showImage(0);
+  updateProgressBar();
+  setStatus(`Loaded ${images.length} image(s) from "${dirHandle.name}".`);
+}
+
+// ── Thumbnails ────────────────────────────────────────────────────────────────
+function buildThumbs() {
+  const strip = $('thumb-strip');
+  strip.innerHTML = '';
+
+  images.forEach((img, i) => {
+    const el = document.createElement('img');
+    el.className = 'thumb' + (img.hasTxt ? ' captioned' : '') + (i === currentIdx ? ' active' : '');
+    el.title     = img.name;
+    el.alt       = '';
+    el.dataset.index = i;
+    el.addEventListener('click', () => showImage(+el.dataset.index));
+    strip.appendChild(el);
+
+    // Load blob URL asynchronously
+    img.handle.getFile().then(file => {
+      const url = URL.createObjectURL(file);
+      thumbUrls.push(url);
+      el.src = url;
+    });
+  });
+}
+
+function refreshThumbClasses() {
+  document.querySelectorAll('.thumb').forEach((el, i) => {
+    el.classList.toggle('captioned', images[i]?.hasTxt ?? false);
+    el.classList.toggle('active',    i === currentIdx);
+  });
+}
+
+// ── Image display ─────────────────────────────────────────────────────────────
+async function showImage(idx) {
+  if (idx < 0 || idx >= images.length) return;
+  savePrefs();
+
+  // Revoke previous main blob URL
+  if (images[currentIdx]?.blobUrl && currentIdx !== idx) {
+    URL.revokeObjectURL(images[currentIdx].blobUrl);
+    images[currentIdx].blobUrl = null;
+  }
+
+  currentIdx = idx;
+  const img = images[idx];
+
+  // Display image
+  const file = await img.handle.getFile();
+  const url  = URL.createObjectURL(file);
+  img.blobUrl = url;
+  const imgEl = $('current-image');
+  $('image-resolution').textContent = '';
+  imgEl.onload = () => {
+    $('image-resolution').textContent = `${imgEl.naturalWidth} × ${imgEl.naturalHeight}`;
+    applyZoom();
+  };
+  imgEl.src = url;
+  $('image-counter').textContent = `${idx + 1} / ${images.length}`;
+  $('filename-display').textContent = img.name;
+
+  // Load existing caption (if any)
+  let captionText = '';
+  if (img.hasTxt && img.captionHandle) {
+    try {
+      const tf = await img.captionHandle.getFile();
+      captionText = await tf.text();
+    } catch { /* caption file gone */ }
+  }
+  $('caption-area').value = captionText;
+  $('save-status').classList.remove('visible');
+  updatePreview();
+
+  // Thumbnails
+  refreshThumbClasses();
+  const activeThumb = $('thumb-strip').children[idx];
+  if (activeThumb) activeThumb.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+
+  updateNavButtons();
+  $('caption-area').focus();
+}
+
+// ── Saving captions ───────────────────────────────────────────────────────────
+async function persistCaption(imgRecord, text) {
+  const txtName = fileBase(imgRecord.name) + '.txt';
+  imgRecord.captionHandle = await writeFile(dirHandle, txtName, text);
+  imgRecord.hasTxt = true;
+}
+
+async function saveAndNext() {
+  const img  = images[currentIdx];
+  const text = buildCaption();
+  try {
+    await persistCaption(img, text);
+    flashSaved();
+    refreshThumbClasses();
+    updateProgressBar();
+    if (currentIdx < images.length - 1) {
+      await showImage(currentIdx + 1);
+    } else {
+      setStatus('All images captioned!');
+    }
+  } catch (e) {
+    setStatus('Save error: ' + e.message);
+  }
+}
+
+async function saveCurrent() {
+  const img  = images[currentIdx];
+  const text = buildCaption();
+  try {
+    await persistCaption(img, text);
+    flashSaved();
+    refreshThumbClasses();
+    updateProgressBar();
+    setStatus(`Saved: ${fileBase(img.name)}.txt`);
+  } catch (e) {
+    setStatus('Save error: ' + e.message);
+  }
+}
+
+// ── Rename ────────────────────────────────────────────────────────────────────
+function showRenameDialog() {
+  $('rename-progress').textContent = '';
+  $('rename-prefix-input').value   = 'image';
+  $('rename-overlay').classList.add('open');
+  $('rename-prefix-input').focus();
+  $('rename-prefix-input').select();
+}
+
+async function doRename() {
+  const prefix  = ($('rename-prefix-input').value.trim() || 'image');
+  const total   = images.length;
+  const progEl  = $('rename-progress');
+  const confirmBtn = $('btn-rename-confirm');
+  const cancelBtn  = $('btn-rename-cancel');
+
+  confirmBtn.disabled = true;
+  cancelBtn.disabled  = true;
+
+  try {
+    // ── Pass 1: current names → temp names (avoids collisions) ──
+    progEl.textContent = 'Pass 1 / 2: moving to temp names…';
+    const tmpRecords = [];
+
+    for (let i = 0; i < total; i++) {
+      const img = images[i];
+      const e   = fileExt(img.name);
+      const tmpImg = `__lltmp_${i}.${e}`;
+      const tmpTxt = `__lltmp_${i}.txt`;
+
+      // Copy image → tmp
+      const newImgHandle = await copyEntry(dirHandle, img.handle, tmpImg);
+      await dirHandle.removeEntry(img.name);
+
+      // Copy txt → tmp (if exists)
+      let tmpTxtHandle = null;
+      if (img.hasTxt && img.captionHandle) {
+        tmpTxtHandle = await copyEntry(dirHandle, img.captionHandle, tmpTxt);
+        await dirHandle.removeEntry(fileBase(img.name) + '.txt');
+      }
+
+      tmpRecords.push({ tmpImg, tmpTxt, tmpImgHandle: newImgHandle, tmpTxtHandle, ext: e, hasTxt: img.hasTxt });
+      progEl.textContent = `Pass 1 / 2: ${i + 1} / ${total}`;
+    }
+
+    // ── Pass 2: temp names → final names ──
+    progEl.textContent = 'Pass 2 / 2: applying final names…';
+    const newImages = [];
+
+    for (let i = 0; i < total; i++) {
+      const rec       = tmpRecords[i];
+      const finalImg  = `${prefix}${i + 1}.${rec.ext}`;
+      const finalTxt  = `${prefix}${i + 1}.txt`;
+
+      const finalImgHandle = await copyEntry(dirHandle, rec.tmpImgHandle, finalImg);
+      await dirHandle.removeEntry(rec.tmpImg);
+
+      let captionHandle = null;
+      let hasTxt        = false;
+      if (rec.hasTxt && rec.tmpTxtHandle) {
+        captionHandle = await copyEntry(dirHandle, rec.tmpTxtHandle, finalTxt);
+        await dirHandle.removeEntry(rec.tmpTxt);
+        hasTxt = true;
+      }
+
+      newImages.push({ name: finalImg, handle: finalImgHandle, captionHandle, hasTxt, blobUrl: null });
+      progEl.textContent = `Pass 2 / 2: ${i + 1} / ${total}`;
+    }
+
+    images = newImages;
+    $('rename-overlay').classList.remove('open');
+
+    // Rebuild UI
+    thumbUrls.forEach(u => URL.revokeObjectURL(u));
+    thumbUrls = [];
+    currentIdx = Math.min(currentIdx, images.length - 1);
+    buildThumbs();
+    await showImage(currentIdx);
+    updateProgressBar();
+    setStatus(`Renamed ${total} image(s) → ${prefix}1 … ${prefix}${total}`);
+
+  } catch (e) {
+    progEl.textContent = 'Error: ' + e.message;
+    setStatus('Rename failed: ' + e.message);
+  } finally {
+    confirmBtn.disabled = false;
+    cancelBtn.disabled  = false;
+  }
+}
+
+// ── Event wiring ─────────────────────────────────────────────────────────────
+$('btn-open').addEventListener('click', openFolder);
+$('btn-rename').addEventListener('click', showRenameDialog);
+$('btn-prev').addEventListener('click', () => showImage(currentIdx - 1));
+$('btn-next').addEventListener('click', () => showImage(currentIdx + 1));
+$('btn-save').addEventListener('click', saveAndNext);
+$('btn-save-only').addEventListener('click', saveCurrent);
+$('btn-rename-cancel').addEventListener('click', () => $('rename-overlay').classList.remove('open'));
+$('btn-rename-confirm').addEventListener('click', doRename);
+$('btn-zoom-in').addEventListener('click', () => changeZoom(0.25));
+$('btn-zoom-out').addEventListener('click', () => changeZoom(-0.25));
+$('btn-zoom-reset').addEventListener('click', resetZoom);
+$('image-container').addEventListener('wheel', e => {
+  if (!images.length) return;
+  e.preventDefault();
+  changeZoom(e.deltaY < 0 ? 0.15 : -0.15);
+}, { passive: false });
+
+// Close rename dialog on backdrop click
+$('rename-overlay').addEventListener('click', e => {
+  if (e.target === $('rename-overlay')) $('rename-overlay').classList.remove('open');
+});
+
+// Preview updates
+['prefix-area', 'caption-area', 'suffix-area'].forEach(id => {
+  $(id).addEventListener('input', updatePreview);
+});
+
+// Persist prefix/suffix on blur
+['prefix-area', 'suffix-area'].forEach(id => {
+  $(id).addEventListener('change', savePrefs);
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  const inText = document.activeElement?.tagName === 'TEXTAREA'
+               || document.activeElement?.tagName === 'INPUT';
+
+  if (e.ctrlKey && e.key === 'Enter') {
+    e.preventDefault();
+    if (images.length) saveAndNext();
+    return;
+  }
+  if (!inText) {
+    if (e.key === 'ArrowLeft')  { e.preventDefault(); showImage(currentIdx - 1); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); showImage(currentIdx + 1); }
+  }
+});
+
+// Browser support check
+if (!window.showDirectoryPicker) {
+  $('browser-warning').classList.remove('hidden');
+  setStatus('File System Access API not available. Use Chrome or Edge.');
+}
+</script>
+</body>
+</html>
