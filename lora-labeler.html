@@ -445,6 +445,36 @@ function updatePreview() {
   }
 }
 
+// Given the full text stored in a .txt file, strip the current prefix/suffix
+// if they appear at the start/end, and return only the middle caption part.
+function splitCaptionParts(fullText) {
+  const prefix = trimPart($('prefix-area').value);
+  const suffix = trimPart($('suffix-area').value);
+  let text = fullText.trim();
+
+  if (prefix) {
+    if (text === prefix) {
+      text = '';
+    } else if (text.startsWith(prefix + ', ')) {
+      text = text.slice(prefix.length + 2);
+    } else if (text.startsWith(prefix + ',')) {
+      text = text.slice(prefix.length + 1).trim();
+    }
+  }
+
+  if (suffix) {
+    if (text === suffix) {
+      text = '';
+    } else if (text.endsWith(', ' + suffix)) {
+      text = text.slice(0, text.length - suffix.length - 2);
+    } else if (text.endsWith(',' + suffix)) {
+      text = text.slice(0, text.length - suffix.length - 1).trim();
+    }
+  }
+
+  return text;
+}
+
 function updateProgressBar() {
   const total = images.length;
   const done  = images.filter(i => i.hasTxt).length;
@@ -678,7 +708,7 @@ async function showImage(idx) {
       captionText = await tf.text();
     } catch { /* caption file gone */ }
   }
-  $('caption-area').value = captionText;
+  $('caption-area').value = splitCaptionParts(captionText);
   $('save-status').classList.remove('visible');
   updatePreview();
 
